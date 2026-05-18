@@ -17,10 +17,12 @@ This plugin enhances security by wrapping the existing access controls under a T
 
 ## Core Features
 - Seamlessly integrates with existing access controls.
+- **Multiple auth collections** — protect `users`, `super_users`, or any other auth-enabled collection in a single plugin instance.
 - Full internationalization (i18n) support for all UI elements.
 - Built-in support for both dark and light themes.
 - Compatible with API key authentication.
 - Works with any authentication strategy supported by PayloadCMS.
+- HTTP API for setup, verify, and remove (`/api/setup-totp`, `/api/verify-totp`, `/api/remove-totp`) for custom frontends.
 
 ## Installation
 Install the plugin with [pnpm](https://pnpm.io/):
@@ -29,10 +31,20 @@ Install the plugin with [pnpm](https://pnpm.io/):
 pnpm add payload-totp
 ```
 
-### Install from this repository
+### Install from this repository (multi-collection fork)
 
 ```terminal
-pnpm add github:Carlos13-Lab/payload-totp-multicoleccion
+pnpm add github:Carlos13-Lab/payload-totp-multicoleccion#main
+```
+
+In `package.json`, allow the dependency to run its build script (pnpm 10+):
+
+```json
+{
+  "pnpm": {
+    "onlyBuiltDependencies": ["payload-totp"]
+  }
+}
 ```
 
 The `prepare` script builds `dist/` automatically after install. Requires **pnpm** and Node as defined in `engines`.
@@ -50,30 +62,66 @@ pnpm build
 ```
 
 ## Basic Usage
-In the plugins array of your [Payload Config](https://payloadcms.com/docs/configuration/overview), call the plugin with [options](#options):
+
+In the plugins array of your [Payload Config](https://payloadcms.com/docs/configuration/overview), call the plugin with [options](#options).
+
+### Single collection (legacy)
+
+Still supported for backward compatibility:
 
 ```tsx
 import { buildConfig } from 'payload'
 import { payloadTotp } from 'payload-totp'
 
-const config = buildConfig({
-    collections: [
-        {
-            slug: 'users',
-            auth: true,
-            fields: [],
-        },
-    ],
-    plugins: [
-        payloadTotp({
-            collection: 'users',
-            // see below for a list of available options
-        }),
-    ],
+export default buildConfig({
+  collections: [
+    {
+      slug: 'users',
+      auth: true,
+      fields: [],
+    },
+  ],
+  plugins: [
+    payloadTotp({
+      collection: 'users',
+    }),
+  ],
 })
-
-export default config
 ```
+
+### Multiple collections (recommended)
+
+Use `collections` when more than one Payload auth collection needs TOTP — for example app users and admin super users:
+
+```tsx
+import { buildConfig } from 'payload'
+import { payloadTotp } from 'payload-totp'
+
+export default buildConfig({
+  collections: [
+    { slug: 'users', auth: true, fields: [] },
+    { slug: 'super_users', auth: true, fields: [] },
+  ],
+  plugins: [
+    payloadTotp({
+      collections: ['users', 'super_users'],
+      totp: {
+        issuer: 'My App',
+      },
+      collectionOptions: [
+        {
+          collection: 'super_users',
+          totp: { issuer: 'My App Admin' },
+        },
+      ],
+    }),
+  ],
+})
+```
+
+Each collection gets its own `totpSecret`, `hasTotp` field, auth strategy, and admin setup/verify views. Global API routes are registered once; the active collection is resolved from the authenticated user (`req.user.collection`), not from client input.
+
+You can mix `collection` and `collections`; duplicates are removed automatically.
 
 __IMPORTANT__: The plugin overrides all collections, therefore it should be the last plugin in the array, or at least not followed by plugins that add collections/globals. Furthermore, the plugin can break the default behavior for non–user-based access. Please read the [Access Wrapper](#access-wrapper) section.
 
@@ -93,49 +141,68 @@ export function middleware(request: NextRequest) {
 }
 ```
 
+## Multiple collections
+
+| Topic | Behavior |
+| --- | --- |
+| Who is protected | Every slug listed in `collection` / `collections` that exists in your config and has `auth` enabled |
+| Per-user secret | Stored on that collection’s document (`totpSecret`) |
+| After verify | Cookie `{cookiePrefix}-totp` includes `collection`, `userId`, and `originalStrategy` |
+| Admin UI | `/admin/setup-totp` and `/admin/verify-totp` with `?collection=<slug>` when needed |
+| Custom SPA | Call `POST /api/setup-totp` and `POST /api/verify-totp` with the user’s JWT; send cookies (`credentials: 'include'`) |
+
+### External frontends (e.g. React dashboard)
+
+The Payload Admin UI is optional. Any client can:
+
+1. Authenticate with the target collection (`POST /api/users/login`, etc.).
+2. **Setup** (no TOTP yet): generate a secret client-side (e.g. with `otpauth`), show a QR code, then `POST /api/setup-totp` with `{ secret, token }`.
+3. **Verify** (TOTP already configured): `POST /api/verify-totp` with `{ token }`.
+4. Send subsequent API requests with **JWT + TOTP cookie**.
+
+Issuer and algorithm used at verify time come from `totp` / `collectionOptions` for that user’s collection.
+
 ## Options
 
 ### `collection`
 
-The `collection` property specifies which collection with `auth` enabled should have TOTP protection. This legacy option is still supported and behaves the same as before.
+Single collection with `auth` enabled. Legacy option; equivalent to passing one item in `collections`.
 
 ### `collections`
 
-The `collections` property specifies multiple auth-enabled collections that should have TOTP protection:
+Array of collection slugs to protect:
 
 ```tsx
 payloadTotp({
-	collections: ['users', 'super_users'],
+  collections: ['users', 'super_users'],
 })
 ```
-
-You can provide both `collection` and `collections`; the plugin will merge them internally and remove duplicates.
 
 ### `collectionOptions`
 
-The `collectionOptions` property allows overriding TOTP settings per collection while keeping `totp` as the global default:
+Override `totp` settings per collection. Unspecified fields fall back to the global `totp` option:
 
 ```tsx
 payloadTotp({
-	collections: ['users', 'super_users'],
-	totp: {
-		issuer: 'Payload',
-	},
-	collectionOptions: [
-		{
-			collection: 'super_users',
-			totp: {
-				algorithm: 'SHA256',
-				digits: 8,
-				issuer: 'Payload Admins',
-				period: 60,
-			},
-		},
-	],
+  collections: ['users', 'super_users'],
+  totp: {
+    issuer: 'ColegApps',
+    digits: 6,
+  },
+  collectionOptions: [
+    {
+      collection: 'super_users',
+      totp: {
+        issuer: 'ColegApps Admin',
+      },
+    },
+  ],
 })
 ```
 
-Endpoints resolve the active collection from the authenticated Payload user, not from client-provided query parameters or request body values.
+`collection` and `collections` can be used together; the plugin merges and deduplicates them.
+
+Endpoints resolve the active collection from `req.user.collection` on the authenticated request. Clients must not rely on passing an arbitrary collection slug in the body to select another collection’s TOTP context.
 
 ### `disabled`
 
