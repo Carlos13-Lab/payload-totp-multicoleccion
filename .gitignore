@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+/package-lock.json
+yarn.lock
+.pnp
+.pnp.js
+.yarn/install-state.gz
+.pnpm-store/
+
+# pnpm / npm logs
+pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Build output
+/dist/
+/build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+!**/.env.example
+dev/.env
+
+# Next.js (dev app)
+/.next/
+/out/
+dev/.next/
+dev/next-env.d.ts
+
+# Payload dev (generated — run pnpm dev:generate-types / dev:generate-importmap)
+dev/payload-types.ts
+dev/app/**/importMap.js
+
+# Dev uploads
+dev/media/
+
+# Tests
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/tmp/
+
+# Tooling caches
+.eslintcache
+.cache/
+.turbo/
+.swc/
+
+# MongoDB Memory Server
+.mongodb/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.cursor/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Misc
+*.pem
+.vercel
