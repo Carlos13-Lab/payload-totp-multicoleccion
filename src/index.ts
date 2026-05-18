@@ -329,3 +329,10 @@ const payloadTotp =
 	}
 
 export { payloadTotp, totpAccess }
+export type {
+	PayloadTOTPCollectionConfig,
+	PayloadTOTPConfig,
+	NormalizedPayloadTOTPConfig,
+	TotpTokenPayload,
+	UserWithTotp,
+} from './types.js'

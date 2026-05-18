@@ -41,6 +41,11 @@
 			"import": "./dist/exports/rsc.js",
 			"types": "./dist/exports/rsc.d.ts",
 			"default": "./dist/exports/rsc.js"
+		},
+		"./types": {
+			"import": "./dist/types.js",
+			"types": "./dist/types.d.ts",
+			"default": "./dist/types.js"
 		}
 	},
 	"main": "./dist/index.js",
@@ -147,6 +152,11 @@
 				"import": "./dist/exports/rsc.js",
 				"types": "./dist/exports/rsc.d.ts",
 				"default": "./dist/exports/rsc.js"
+			},
+			"./types": {
+				"import": "./dist/types.js",
+				"types": "./dist/types.d.ts",
+				"default": "./dist/types.js"
 			}
 		},
 		"main": "./dist/index.js",

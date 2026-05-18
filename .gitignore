@@ -70,3 +70,6 @@ Desktop.ini
 # Misc
 *.pem
 .vercel
+
+# Internal design docs (not for distribution)
+SDD_*.md
